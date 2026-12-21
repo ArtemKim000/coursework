@@ -1,0 +1,5 @@
+Python: 3.13.17
+Platform: Windows-11-10.0.26300-SP0
+Readings: 20000; repeats: 5
+Seeds: data=11, order=110
+Timer: perf_counter_ns; memory: separate tracemalloc run

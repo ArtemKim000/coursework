@@ -1,0 +1,2 @@
+train_count,validation_count,slope,intercept,model_rmse_c,last_value_rmse_c
+984,584,1.0004596720070027,-0.028600351483497377,0.24995267803227958,0.12007703007105454

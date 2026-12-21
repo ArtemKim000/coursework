@@ -1,0 +1,40 @@
+CONTROL: capacity=3; all five methods agree
+step=1 add=  5 sum=  5 max=  5
+step=2 add= -2 sum=  3 max=  5
+step=3 add=  7 sum= 10 max=  7
+step=4 add=  7 sum= 12 max=  7
+step=5 add=  0 sum= 14 max=  7
+step=6 add= 12 sum= 19 max= 12
+step=7 add= -9 sum=  3 max= 12
+
+BENCHMARK: one step = add + sum + maximum
+w=  32 naive     1.6779 us/step    0.75 KiB
+w=  32 ring      1.3074 us/step    0.93 KiB
+w=  32 segment   2.7679 us/step    2.37 KiB
+w=  32 fenwick   2.5554 us/step    2.19 KiB
+w=  32 deque     1.8358 us/step    1.71 KiB
+w= 128 naive     3.9464 us/step    1.52 KiB
+w= 128 ring      3.3198 us/step    2.36 KiB
+w= 128 segment   3.5181 us/step    8.32 KiB
+w= 128 fenwick   4.6526 us/step    7.37 KiB
+w= 128 deque     4.2924 us/step    2.16 KiB
+w= 512 naive     9.5876 us/step    4.36 KiB
+w= 512 ring      6.6817 us/step    8.35 KiB
+w= 512 segment   3.0831 us/step   32.38 KiB
+w= 512 fenwick   8.0648 us/step   28.38 KiB
+w= 512 deque    10.7881 us/step    5.18 KiB
+w=2048 naive    34.6503 us/step   18.02 KiB
+w=2048 ring     24.1974 us/step   32.36 KiB
+w=2048 segment   4.9464 us/step  128.38 KiB
+w=2048 fenwick  26.1805 us/step  112.38 KiB
+w=2048 deque    37.6507 us/step   17.53 KiB
+
+SYNTHETIC FORECAST
+train_count = 984
+validation_count = 584
+slope = 1.0004596720070027
+intercept = -0.028600351483497377
+model_rmse_c = 0.24995267803227958
+last_value_rmse_c = 0.12007703007105454
+
+Done. Results: C:\Users\wcazj\Documents\Codex\2026-11-22\referenced-chatgpt-conversation-this-is-an\work\revision11\program\results

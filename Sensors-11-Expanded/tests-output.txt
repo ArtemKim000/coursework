@@ -1,0 +1,20 @@
+test_capacity_one (test_sensor_stream.WindowTests.test_capacity_one) ... ok
+test_control (test_sensor_stream.WindowTests.test_control) ... ok
+test_empty (test_sensor_stream.WindowTests.test_empty) ... ok
+test_equal_values (test_sensor_stream.WindowTests.test_equal_values) ... ok
+test_fenwick_prefix_after_overwrite (test_sensor_stream.WindowTests.test_fenwick_prefix_after_overwrite) ... ok
+test_forecast_does_not_use_target (test_sensor_stream.WindowTests.test_forecast_does_not_use_target) ... ok
+test_generator (test_sensor_stream.WindowTests.test_generator) ... ok
+test_invalid_capacity (test_sensor_stream.WindowTests.test_invalid_capacity) ... ok
+test_many_wraps (test_sensor_stream.WindowTests.test_many_wraps) ... ok
+test_negative_values (test_sensor_stream.WindowTests.test_negative_values) ... ok
+test_outgoing_maximum (test_sensor_stream.WindowTests.test_outgoing_maximum) ... ok
+test_partial_window (test_sensor_stream.WindowTests.test_partial_window) ... ok
+test_random_non_power_of_two (test_sensor_stream.WindowTests.test_random_non_power_of_two) ... ok
+test_regression_against_library (test_sensor_stream.WindowTests.test_regression_against_library) ... ok
+test_regression_invalid (test_sensor_stream.WindowTests.test_regression_invalid) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.062s
+
+OK

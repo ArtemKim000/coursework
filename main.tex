@@ -1,0 +1,309 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{amsmath,graphicx,tikz,listings}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{navy}{HTML}{142C43}
+\definecolor{teal}{HTML}{007F88}
+\definecolor{orange}{HTML}{DB762B}
+\definecolor{muted}{HTML}{536879}
+\definecolor{pale}{HTML}{EFF5F7}
+\setbeamercolor{normal text}{fg=navy,bg=white}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{frametitle}{fg=navy}
+\setbeamercolor{block title}{fg=white,bg=teal}
+\setbeamercolor{block body}{fg=navy,bg=pale}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\small\color{teal}$\bullet$}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamertemplate{footline}{\hspace{8mm}\color{muted}\scriptsize Ким А. В.\hfill Поток данных датчиков\hfill\insertframenumber/12\hspace{8mm}\vspace{3mm}}
+\setbeamertemplate{frametitle}{\vspace{3mm}\insertframetitle\par\vspace{2mm}}
+\setlength{\parskip}{3pt}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,keywordstyle=\color{teal}\bfseries,commentstyle=\color{muted},backgroundcolor=\color{pale},frame=none,breaklines=true,showstringspaces=false,aboveskip=3pt,belowskip=3pt,xleftmargin=2mm,xrightmargin=2mm}
+\newcommand{\source}[1]{\par\vspace{1mm}{\tiny\color{muted}#1}}
+\newcommand{\bigvalue}[2]{{\color{teal}\Huge\bfseries #1}\par\small #2\par}
+\title{Обработка потоков данных датчиков кольцевым буфером, деревом отрезков и деревом Фенвика}
+\author{Ким Артем Ван-Гымович}
+\date{2026}
+\begin{document}
+
+% 1. 20 секунд
+\begingroup
+\setbeamercolor{background canvas}{bg=navy}
+\begin{frame}[plain]
+\color{white}
+{\small КУРСОВАЯ РАБОТА\hfill ТЕМА 11}\par\vspace{5mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.73\textwidth}
+{\LARGE\bfseries Обработка потоков данных датчиков}\par\vspace{3mm}
+{\large кольцевым буфером, деревом отрезков\par и деревом Фенвика}\par\vspace{6mm}
+{\normalsize Ким Артем Ван-Гымович}\par
+{\small Группа ДЭ 18-25\par Алгоритмизация и программирование}
+\end{column}
+\begin{column}{.23\textwidth}
+\begin{tikzpicture}[x=.65cm,y=.65cm]
+\draw[white!18,step=1] (0,0) grid (4,6);
+\draw[teal!55!white,line width=2pt] plot[smooth] coordinates{(0,2)(.5,2.4)(1,1.8)(1.5,3.8)(2,3)(2.5,3.5)(3,2.4)(4,4.7)};
+\draw[orange,line width=1.5pt] (1,0) rectangle (4,5.5);
+\node[white,font=\scriptsize,align=center] at (2,-.5){Скользящее окно};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\vfill{\small 2026}
+\end{frame}
+\endgroup
+
+% 2. 30 секунд
+\begin{frame}{Проблема: поток растёт, окно остаётся}
+Датчики теплицы постоянно передают измерения. Нас интересуют последние $w$ значений.
+\vspace{4mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.52\textwidth}
+\begin{tikzpicture}[x=.95cm,y=1cm]
+\foreach \x/\v in {0/5,1/-2,2/7}{\draw[teal,fill=pale] (\x,1.3) rectangle +(0.8,.65);\node at(\x+.4,1.62){\v};}
+\draw[orange,fill=orange!10] (4,1.3) rectangle +(.8,.65);\node at(4.4,1.62){7};
+\draw[orange,thick,->](3.9,1.62)--(3,1.62);
+\node[font=\scriptsize,anchor=west]at(0,2.3){Окно размера 3};
+\foreach \x/\v in {0/-2,1/7,2/7}{\draw[teal,fill=pale] (\x,-.2) rectangle +(.8,.65);\node at(\x+.4,.12){\v};}
+\node[anchor=west,font=\small] at(0,-.8){Было: сумма 10, максимум 7};
+\node[anchor=west,font=\small] at(0,-1.3){Стало: сумма 12, максимум 7};
+\end{tikzpicture}
+\end{column}
+\begin{column}{.44\textwidth}
+\begin{block}{На каждом шаге}
+Добавить новое значение.\par Удалить самое старое.\par Найти сумму и максимум.
+\end{block}
+Полный пересчёт становится дороже при увеличении окна.
+\end{column}
+\end{columns}
+\source{Пример из control.csv: переход с шага 3 на шаг 4. Здесь числа условные.}
+\end{frame}
+
+% 3. 25 секунд
+\begin{frame}{Цель: сравнить скорость и затраты памяти}
+\begin{block}{Практическая программа на Python}
+Одинаковый поток измерений обрабатывается пятью способами.
+\end{block}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.49\textwidth}
+{\large\color{teal}\bfseries Основные структуры}
+\begin{itemize}\item Кольцевой буфер.\item Дерево отрезков.\item Дерево Фенвика.\end{itemize}
+\end{column}
+\begin{column}{.47\textwidth}
+{\large\color{teal}\bfseries С чем сравниваю}
+\begin{itemize}\item Список с полным пересчётом.\item Стандартная очередь \texttt{deque}.\end{itemize}
+\end{column}
+\end{columns}
+\vspace{4mm}
+Проверяю совпадение ответов, время одного шага и память.
+\source{Реализация: structures.py, эксперименты: experiments.py. Данные генерируются, подключение к реальной теплице не выполнялось.}
+\end{frame}
+
+% 4. 40 секунд
+\begin{frame}{Кольцевой буфер: заменяем старое значение}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\begin{tikzpicture}[x=1.15cm,y=1cm]
+\foreach \x/\v/\i in {0/5/0,1/-2/1,2/7/2}{\draw[teal,fill=pale] (\x,1) rectangle +(.85,.8);\node at(\x+.425,1.4){\v};\node[font=\scriptsize,text=muted] at(\x+.425,.7){\i};}
+\draw[orange,thick,->](.425,2.6)--(.425,1.9);
+\node[font=\small,anchor=west]at(0,3){Сюда записываем новую 7};
+\draw[teal,thick,->](2.8,.2)--(2.8,-.25)--(.425,-.25)--(.425,.3);
+\node[anchor=west,font=\small]at(0,-.8){После последней ячейки идём в первую};
+\end{tikzpicture}
+\end{column}
+\begin{column}{.48\textwidth}
+Массив имеет постоянный размер. Указатель показывает, куда записать следующее значение.
+\begin{block}{Обновление суммы}
+$S_{\text{нов}}=S_{\text{стар}}-x_{\text{стар}}+x_{\text{нов}}$\par
+$10-5+7=12$
+\end{block}
+Добавление и сумма: $O(1)$.\par
+Максимум в этой версии: просмотр $w$ элементов, $O(w)$.
+\end{column}
+\end{columns}
+\source{Порядок ячеек в памяти после замены: [7, -2, 7]. Хронологический порядок окна: [-2, 7, 7].}
+\end{frame}
+
+% 5. 45 секунд
+\begin{frame}{Дерево отрезков хранит готовые ответы}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.56\textwidth}
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\small},box/.style={draw=teal,fill=pale,rounded corners=2pt,align=center,inner sep=5pt}]
+\node[box] (r) at(2.7,3.3){Сумма 10\quad Макс. 7};
+\node[box] (a) at(1.2,1.8){3 / 5};\node[box] (b) at(4.2,1.8){7 / 7};
+\draw[teal](r)--(a);\draw[teal](r)--(b);
+\foreach \name/\x/\v/\parent in {l1/.4/5/a,l2/2/-2/a,l3/3.4/7/b,l4/5/0/b}{\node[box](\name)at(\x,.3){\v};\draw[teal](\parent)--(\name);}
+\node[font=\scriptsize,anchor=west]at(.1,-.4){Внутри узла: сумма / максимум};
+\end{tikzpicture}
+\end{column}
+\begin{column}{.4\textwidth}
+Лист хранит одно измерение. Родитель объединяет ответы двух детей.
+\vspace{3mm}
+При замене значения обновляется только путь до корня: $O(\log w)$.
+\begin{block}{Запрос всего окна}
+Сумма и максимум уже лежат в корне. Получение ответа: $O(1)$.
+\end{block}
+\end{column}
+\end{columns}
+\source{Схема для четырёх ячеек. В программе листья дополняются до степени двойки; запрос произвольного подотрезка не реализован.}
+\end{frame}
+
+% 6. 40 секунд
+\begin{frame}{Дерево Фенвика ускоряет работу с суммой}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.53\textwidth}
+Хранятся суммы блоков разной длины. Для суммы первых шести ячеек нужны два блока:
+\vspace{3mm}
+\begin{tikzpicture}[x=.85cm,y=.75cm]
+\foreach \x in {1,...,6}{\draw[muted](\x-1,2)rectangle +(0.85,.65);\node[font=\small]at(\x-.575,2.325){\x};}
+\draw[draw=teal,fill=teal!15](0,.9)rectangle (3.85,1.55);\node[font=\small]at(1.925,1.225){Блок 1--4};
+\draw[draw=orange,fill=orange!15](4,.9)rectangle (5.85,1.55);\node[font=\small]at(4.925,1.225){Блок 5--6};
+\node[font=\small,anchor=west]at(0,.1){\texttt{prefix\_sum(6) = tree[6] + tree[4]}};
+\end{tikzpicture}
+\end{column}
+\begin{column}{.43\textwidth}
+При перезаписи ячейки в дерево добавляется разность нового и старого значения.
+\begin{block}{Сложность в программе}
+Обновление и сумма: $O(\log w)$.\par
+Максимум: полный просмотр окна, $O(w)$.
+\end{block}
+Поэтому весь шаг с поиском максимума остаётся $O(w)$.
+\end{column}
+\end{columns}
+\source{Реализация FenwickTree в structures.py. Обычное дерево сумм не даёт максимум при произвольных заменах без дополнительного алгоритма.}
+\end{frame}
+
+% 7. 35 секунд
+\begin{frame}[fragile]{Код замены значения и проверка результата}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.61\textwidth}
+\textbf{Фрагмент RingBuffer.add}
+\begin{lstlisting}
+if self.count == self.capacity:
+    self.total -= self.values[self.next_index]
+else:
+    self.count += 1
+self.values[self.next_index] = value
+self.total += value
+self.next_index = (self.next_index + 1) % self.capacity
+\end{lstlisting}
+\end{column}
+\begin{column}{.35\textwidth}
+\textbf{Контрольное окно: 3}
+\begin{lstlisting}[language={}]
+step=3 add=  7 sum= 10 max=  7
+step=4 add=  7 sum= 12 max=  7
+step=5 add=  0 sum= 14 max=  7
+\end{lstlisting}
+{\small Остаток от деления \texttt{\%} возвращает указатель в начало массива.}
+\end{column}
+\end{columns}
+\begin{block}{Проверка после каждого измерения}
+Все структуры должны вернуть ту же сумму и максимум, что и обычный пересчёт списка.
+\end{block}
+\source{Код: structures.py. Значения вывода: results/control.csv и run-output.txt.}
+\end{frame}
+
+% 8. 35 секунд
+\begin{frame}{Проверки и условия эксперимента}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.31\textwidth}\bigvalue{15}{автоматических тестов}\end{column}
+\begin{column}{.31\textwidth}\bigvalue{20\,000}{измерений в потоке}\end{column}
+\begin{column}{.31\textwidth}\bigvalue{5}{повторов каждого опыта}\end{column}
+\end{columns}
+\vspace{5mm}
+\begin{itemize}
+\item Окна: 32, 128, 512 и 2048 значений; пять способов обработки.
+\item Один шаг: добавление значения, запрос суммы и максимума.
+\item Время: медиана среднего времени шага; предварительный прогрев.
+\item Память: отдельный запуск с \texttt{tracemalloc}, без замера времени.
+\end{itemize}
+\source{Синтетическая температура, фиксированное зерно генератора. Тесты охватывают пустое окно, отрицательные значения, выход максимума, многократное заполнение и прогноз.}
+\end{frame}
+
+% 9. 35 секунд
+\begin{frame}{На большом окне быстрее дерево отрезков}
+\noindent{\small Окно 2048. Время одного шага, мкс. Меньше означает быстрее.}\par\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.65\textwidth}
+\begin{tikzpicture}[x=.135cm,y=.68cm]
+\foreach \y/\v/\label/\clr in {4/34.65033/Список/muted,3/24.197365/Буфер/muted,2/4.946365/Отрезки/teal,1/26.180475/Фенвик/muted,0/37.650665/deque/muted}{
+\node[anchor=east,font=\small]at(-1,\y+.25){\label};
+\fill[\clr] (0,\y) rectangle (\v,\y+.5);
+\node[anchor=west,font=\small]at(\v+.5,\y+.25){\pgfmathprintnumber[fixed,precision=2,use comma]{\v}};}
+\draw[muted](0,-.3)--(40,-.3);
+\foreach \x in {0,10,20,30,40}{\draw[muted](\x,-.3)--(\x,-.4);\node[font=\scriptsize]at(\x,-.7){\x};}
+\end{tikzpicture}
+\end{column}
+\begin{column}{.31\textwidth}
+\bigvalue{$\approx 7\times$}{быстрее списка в этом опыте}
+\vspace{4mm}
+На окне 32 выгоднее буфер:\par
+\textbf{1,31 мкс} против \textbf{2,77 мкс} у дерева отрезков.
+\end{column}
+\end{columns}
+\source{Источник: results/summary.csv. Медиана по пяти повторам. Абсолютное время зависит от компьютера и условий запуска.}
+\end{frame}
+
+% 10. 25 секунд
+\begin{frame}{За быстрые ответы дерево платит памятью}
+\noindent{\small Окно 2048. Пик выделенной памяти по tracemalloc, КиБ.}\par\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.65\textwidth}
+\begin{tikzpicture}[x=.04cm,y=.68cm]
+\foreach \y/\v/\label/\clr in {4/18.01953125/Список/muted,3/32.35546875/Буфер/muted,2/128.37890625/Отрезки/teal,1/112.37890625/Фенвик/muted,0/17.52734375/deque/muted}{
+\node[anchor=east,font=\small]at(-3,\y+.25){\label};
+\fill[\clr] (0,\y) rectangle (\v,\y+.5);
+\node[anchor=west,font=\small]at(\v+2,\y+.25){\pgfmathprintnumber[fixed,precision=2,use comma]{\v}};}
+\draw[muted](0,-.3)--(140,-.3);
+\foreach \x in {0,40,80,120}{\draw[muted](\x,-.3)--(\x,-.4);\node[font=\scriptsize]at(\x,-.7){\x};}
+\end{tikzpicture}
+\end{column}
+\begin{column}{.31\textwidth}
+Дерево хранит промежуточные суммы и максимумы.
+\vspace{4mm}
+\begin{block}{Выбор зависит от задачи}
+Большое окно и частые запросы оправдывают дополнительные затраты.
+\end{block}
+\end{column}
+\end{columns}
+\source{Источник: results/summary.csv, peak\_kib. Это выделения памяти, отслеживаемые Python, а не вся оперативная память процесса.}
+\end{frame}
+
+% 11. 35 секунд
+\begin{frame}{Учебный прогноз не превзошёл простой способ}
+Среднее предыдущих 16 температур используется для прогноза следующей:
+\[\widehat{T}=a\,\overline{T}_{16}+b\]
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.46\textwidth}
+\begin{block}{Линейная модель}
+\bigvalue{0,250\,$^\circ$C}{ошибка RMSE}
+\end{block}
+\end{column}
+\begin{column}{.46\textwidth}
+\begin{block}{Прогноз последним значением}
+\bigvalue{0,120\,$^\circ$C}{ошибка RMSE}
+\end{block}
+\end{column}
+\end{columns}
+Меньше означает лучше. В этом опыте простой способ точнее.
+\source{forecast.py, results/forecast\_summary.csv. Обучение: 984 примера; отдельная проверка: 584. Используются только предыдущие измерения. Все данные искусственные.}
+\end{frame}
+
+% 12. 30 секунд
+\begin{frame}{Что сделано и какой получен результат}
+\begin{itemize}
+\item Реализованы три структуры и два варианта для сравнения.
+\item Подготовлены генератор потока, тесты и воспроизводимый эксперимент.
+\item На малом окне выгоден буфер, на большом для суммы и максимума выгодно дерево отрезков.
+\item Фенвик в этой реализации ограничен линейным поиском максимума.
+\item Дополнительный прогноз проверен; улучшения относительно простого способа не получено.
+\end{itemize}
+\vspace{3mm}
+\begin{block}{Продолжение работы}
+Подключить реальные датчики теплицы, добавить график измерений и проверить алгоритмы на реальном потоке.
+\end{block}
+\end{frame}
+\end{document}
